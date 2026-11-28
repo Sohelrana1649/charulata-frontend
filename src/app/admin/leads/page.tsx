@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import SafeImage from '@/components/SafeImage';
 import { toast } from 'react-toastify';
+import { getOrderItemAttributes } from '@/utils/productVariants';
 
 export default function AdminLeadsPage() {
   const [activeTab, setActiveTab] = useState<'all' | 'false' | 'true'>('false'); // Default to "Not Converted" for quick follow-up
@@ -565,11 +566,19 @@ export default function AdminLeadsPage() {
                     <h4 className="font-bold text-foreground text-xs line-clamp-1">
                       {item.name}
                     </h4>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                      {item.selectedColor && <span>Color: <strong>{item.selectedColor}</strong></span>}
-                      {item.selectedSize && <span>Size: <strong>{item.selectedSize}</strong></span>}
-                      <span>Qty: <strong>{item.quantity}</strong></span>
-                    </div>
+                    {(() => {
+                      const { size, color, extraAttributes } = getOrderItemAttributes(item);
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                          {size && <span>Size: <strong>{size}</strong></span>}
+                          {color && <span>Color: <strong>{color}</strong></span>}
+                          {extraAttributes.map((attr) => (
+                            <span key={attr.key}>{attr.key}: <strong>{attr.value}</strong></span>
+                          ))}
+                          <span>Qty: <strong>{item.quantity}</strong></span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="text-right">

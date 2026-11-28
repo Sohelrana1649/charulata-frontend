@@ -9,6 +9,7 @@ import {
   useUpdateOrderStatusMutation,
   useLazyExportAnalyticsQuery,
 } from '@/store/api/adminApi';
+import { ORDER_STATUSES, STATUS_BADGE_COLORS } from '@/constants/orderStatus';
 import {
   AreaChart,
   Area,
@@ -291,15 +292,7 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const statusColors: Record<string, string> = {
-    Pending: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    Confirmed: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-    Processing: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
-    Packed: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    Shipped: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
-    Delivered: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    Cancelled: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-  };
+  const statusColors = STATUS_BADGE_COLORS;
 
   const greeting = () => {
     const h = new Date().getHours();
@@ -683,7 +676,7 @@ export default function AdminDashboardPage() {
                           disabled={isUpdating}
                           className="bg-muted border border-border text-foreground rounded-lg px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold focus:border-primary outline-none cursor-pointer"
                         >
-                          {['Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'].map((s) => (
+                          {ORDER_STATUSES.map((s) => (
                             <option key={s} value={s} className="bg-card text-foreground">
                               {s}
                             </option>

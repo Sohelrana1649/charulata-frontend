@@ -594,7 +594,7 @@ export default function ProductDetailClient({
 
   if (isLoading && !product) {
     return (
-      <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full pt-4 pb-24 sm:pt-8 md:pb-8 flex-1 space-y-8 sm:space-y-12 min-h-[85vh] animate-fadeIn">
+      <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full pt-4 pb-16 sm:pt-8 md:pb-8 flex-1 space-y-8 sm:space-y-12 min-h-[85vh] animate-fadeIn">
         <div className="flex items-center space-x-2 py-1">
           <div className="h-4 w-16 shimmer-bg rounded-md" />
           <div className="h-4 w-3 shimmer-bg rounded-md" />
@@ -719,7 +719,7 @@ export default function ProductDetailClient({
 
   return (
     <>
-    <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full pt-4 pb-24 sm:pt-8 md:pb-8 flex-1 space-y-8 sm:space-y-12">
+    <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full pt-4 pb-16 sm:pt-8 md:pb-8 flex-1 space-y-8 sm:space-y-12">
 
       {/* Sleek Breadcrumb Navigation Bar */}
       <nav className="flex items-center space-x-1.5 text-xs text-muted-foreground overflow-x-auto scrollbar-none py-1">
@@ -891,7 +891,7 @@ export default function ProductDetailClient({
 
         {/* Fullscreen Lightbox Modal */}
         {isLightboxOpen && (
-          <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-fadeIn">
+          <div className="fixed inset-0 z-[110] bg-black/95 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-fadeIn">
             <div className="flex items-center justify-between text-white border-b border-white/10 pb-4">
               <div>
                 <h3 className="font-extrabold text-sm sm:text-base font-serif text-white">{product.title}</h3>
@@ -958,7 +958,7 @@ export default function ProductDetailClient({
 
         {/* Fullscreen Video Popup Modal */}
         {isVideoModalOpen && product.videoUrl && (
-          <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 animate-fadeIn">
+          <div className="fixed inset-0 z-[110] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6 animate-fadeIn">
             <div className="w-full max-w-4xl flex items-center justify-between text-white border-b border-white/10 pb-3 mb-4">
               <div className="flex items-center space-x-2">
                 <Video size={20} className="text-rose-500 shrink-0" />
@@ -1621,17 +1621,17 @@ export default function ProductDetailClient({
 
       {/* ─── Mobile Fixed Sticky Order Bar (Daraz Parallelogram Shape + Brand Red Palette) ─── */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white border-t border-border shadow-[0_-2px_10px_rgba(0,0,0,0.08)]"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-white border-t border-border shadow-[0_-2px_10px_rgba(0,0,0,0.08)]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="flex items-stretch h-14 w-full">
           {/* Left: Price Block (~28% width) */}
-          <div className="w-[28%] shrink-0 flex flex-col justify-center px-2.5 leading-tight overflow-hidden">
-            <span className="text-primary font-bold text-base leading-tight truncate">
+          <div className="w-[28%] shrink-0 flex flex-col justify-center px-2 min-[360px]:px-2.5 leading-tight overflow-hidden">
+            <span className="text-primary font-bold text-sm min-[360px]:text-base leading-tight truncate">
               ৳{finalUnitPrice.toLocaleString()}
             </span>
             {isSale && (
-              <span className="text-muted-foreground line-through text-xs leading-tight truncate">
+              <span className="text-muted-foreground line-through text-[11px] min-[360px]:text-xs leading-tight truncate">
                 ৳{price.toLocaleString()}
               </span>
             )}
@@ -1647,7 +1647,7 @@ export default function ProductDetailClient({
               style={{
                 clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
               }}
-              className={`flex-1 h-full rounded-none m-0 pl-1 pr-2.5 flex items-center justify-center gap-1.5 text-[15px] font-semibold text-center whitespace-nowrap transition active:brightness-90 ${
+              className={`flex-1 h-full rounded-none m-0 pl-1 pr-2.5 flex items-center justify-center gap-1.5 text-[13px] min-[360px]:text-[15px] font-semibold text-center whitespace-nowrap transition active:brightness-90 ${
                 !isInStock
                   ? 'bg-muted text-muted-foreground cursor-not-allowed opacity-60'
                   : 'bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-rose-600)_74%,white)_0%,var(--color-rose-500)_100%)] text-white cursor-pointer'
@@ -1676,7 +1676,7 @@ export default function ProductDetailClient({
                 clipPath: 'polygon(14px 0, 100% 0, 100% 100%, 0 100%)',
                 marginLeft: '-14px',
               }}
-              className={`flex-1 h-full rounded-none my-0 mr-0 pl-2.5 pr-1 flex items-center justify-center text-[15px] font-bold text-center whitespace-nowrap transition active:brightness-90 ${
+              className={`flex-1 h-full rounded-none my-0 mr-0 pl-2.5 pr-1 flex items-center justify-center text-[13px] min-[360px]:text-[15px] font-bold text-center whitespace-nowrap transition active:brightness-90 ${
                 isInStock
                   ? 'bg-gradient-to-r from-rose-600 to-rose-700 text-white cursor-pointer'
                   : 'bg-muted text-muted-foreground cursor-not-allowed opacity-60'

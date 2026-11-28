@@ -35,15 +35,16 @@ import {
   Calendar,
   AlertCircle,
   Mail,
-  MessageSquare
+  MessageSquare,
+  RotateCcw
 } from 'lucide-react';
 import { toast } from 'react-toastify';
 import Image from '@/components/SafeImage';
 import { parseAndFormatOrderAddress, formatOrderDisplayAddress } from '@/utils/orderAddress';
 import { getOrderItemAttributes } from '@/utils/productVariants';
+import { ORDER_STATUSES, ORDER_STEPS, STATUS_BADGE_COLORS } from '@/constants/orderStatus';
 
-const STATUS_TABS = ['All', 'Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
-const ORDER_STEPS = ['Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered'];
+const STATUS_TABS = ['All', ...ORDER_STATUSES];
 
 export default function AdminOrdersPage() {
   const [activeTab, setActiveTab] = useState('All');
@@ -103,10 +104,12 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const awaitingCount = orders.filter((o: any) => o.deliveryStatus !== 'Delivered' && o.deliveryStatus !== 'Cancelled').length;
+  const awaitingCount = orders.filter(
+    (o: any) => o.deliveryStatus !== 'Delivered' && o.deliveryStatus !== 'Cancelled' && o.deliveryStatus !== 'Returned'
+  ).length;
   const deliveredCount = orders.filter((o: any) => o.deliveryStatus === 'Delivered').length;
   const totalRevenue = orders
-    .filter((o: any) => o.deliveryStatus !== 'Cancelled')
+    .filter((o: any) => o.deliveryStatus !== 'Cancelled' && o.deliveryStatus !== 'Returned')
     .reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
 
   const copyToClipboard = (text: string, label: string) => {
@@ -129,7 +132,7 @@ export default function AdminOrdersPage() {
     const dateStr = order.createdAt ? new Date(order.createdAt).toLocaleString() : '';
 
     const itemsHtml = (order.items || []).map((item: any, idx: number) => {
-      const title = item.product?.title || `Product Item #${idx + 1}`;
+      const title = item.product?.title || item.title || item.name || `Product Item #${idx + 1}`;
       const sku = item.product?.sku ? `SKU: ${item.product.sku}` : '';
       const { size: rawSize, color: rawColor, extraAttributes } = getOrderItemAttributes(item);
       const size = rawSize || '-';
@@ -297,7 +300,7 @@ export default function AdminOrdersPage() {
           ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
           `Qty: ${i.quantity || 1}`,
         ].filter(Boolean).join(', ');
-        return `${i.product?.title || 'Item'} (${parts})`;
+        return `${i.product?.title || i.title || i.name || 'Item'} (${parts})`;
       }).join('; ');
 
       return [
@@ -378,7 +381,7 @@ export default function AdminOrdersPage() {
             ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
             `x${i.quantity || 1}`,
           ].filter(Boolean).join(', ');
-          return `${i.product?.title || 'Item'} (${parts})`;
+          return `${i.product?.title || i.title || i.name || 'Item'} (${parts})`;
         }).join(', ');
         return `
           <tr>
@@ -420,15 +423,7 @@ export default function AdminOrdersPage() {
     }
   };
 
-  const statusColors: Record<string, string> = {
-    Pending: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    Confirmed: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-    Processing: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
-    Packed: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    Shipped: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
-    Delivered: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    Cancelled: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-  };
+  const statusColors = STATUS_BADGE_COLORS;
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full max-w-full overflow-x-hidden">
@@ -600,7 +595,7 @@ export default function AdminOrdersPage() {
               <button
                 disabled={isBulkUpdating}
                 onClick={() => handleBulkUpdateStatus('Packed')}
-                className="inline-flex items-center space-x-1 px-3 py-1.5 bg-purple-500/10 hover:bg-purple-500 text-purple-600 hover:text-white border border-purple-500/30 rounded-xl text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center space-x-1 px-3 py-1.5 bg-sky-500/10 hover:bg-sky-500 text-sky-600 hover:text-white border border-sky-500/30 rounded-xl text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
               >
                 <Package size={14} />
                 <span>Packed</span>
@@ -613,6 +608,15 @@ export default function AdminOrdersPage() {
               >
                 <Truck size={14} />
                 <span>Shipped</span>
+              </button>
+
+              <button
+                disabled={isBulkUpdating}
+                onClick={() => handleBulkUpdateStatus('Out for delivery')}
+                className="inline-flex items-center space-x-1 px-3 py-1.5 bg-cyan-500/10 hover:bg-cyan-500 text-cyan-600 hover:text-white border border-cyan-500/30 rounded-xl text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
+              >
+                <Truck size={14} />
+                <span>Out for delivery</span>
               </button>
 
               <button
@@ -631,6 +635,15 @@ export default function AdminOrdersPage() {
               >
                 <XCircle size={14} />
                 <span>Cancel</span>
+              </button>
+
+              <button
+                disabled={isBulkUpdating}
+                onClick={() => handleBulkUpdateStatus('Returned')}
+                className="inline-flex items-center space-x-1 px-3 py-1.5 bg-purple-500/15 hover:bg-purple-600 text-purple-600 dark:text-purple-400 hover:text-white border border-purple-500/30 rounded-xl text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
+              >
+                <RotateCcw size={14} />
+                <span>Returned</span>
               </button>
             </div>
 
@@ -726,7 +739,7 @@ export default function AdminOrdersPage() {
                   </p>
                   <div className="space-y-1.5">
                     {items.map((item: any, idx: number) => {
-                      const itemTitle = item.product?.title || `Item #${idx + 1}`;
+                      const itemTitle = item.product?.title || item.title || item.name || `Item #${idx + 1}`;
                       const itemImg = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
                       const { size, color, extraAttributes } = getOrderItemAttributes(item);
                       const qty = item.quantity || 1;
@@ -910,7 +923,7 @@ export default function AdminOrdersPage() {
                           {items.slice(0, 2).map((item: any, idx: number) => {
                             const { size, color, extraAttributes } = getOrderItemAttributes(item);
                             const qty = item.quantity || 1;
-                            const title = item.product?.title || `Item #${idx + 1}`;
+                            const title = item.product?.title || item.title || item.name || `Item #${idx + 1}`;
                             const img = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
 
                             return (
@@ -1281,36 +1294,66 @@ export default function AdminOrdersPage() {
 
             </div>
 
-            {/* Delivery Progress Timeline Tracker */}
-            <div className="bg-muted/30 border border-border/60 p-3 sm:p-4 rounded-2xl space-y-2">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-extrabold flex items-center gap-1">
-                <Truck size={13} className="text-primary" />
-                <span>Delivery Timeline Tracker</span>
-              </p>
-              
-              <div className="flex items-center justify-between overflow-x-auto pb-1 pt-1 gap-2 scrollbar-none">
-                {ORDER_STEPS.map((step, idx) => {
-                  const currentIdx = ORDER_STEPS.indexOf(selectedOrder.deliveryStatus || 'Pending');
-                  const isCompleted = idx <= currentIdx && selectedOrder.deliveryStatus !== 'Cancelled';
-                  const isCurrent = step === selectedOrder.deliveryStatus;
-
-                  return (
-                    <div key={step} className="flex flex-col items-center min-w-[70px] text-center shrink-0">
-                      <div className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-black border transition ${
-                        isCurrent ? 'bg-primary text-white border-primary shadow-xs ring-2 ring-primary/20' :
-                        isCompleted ? 'bg-emerald-500 text-white border-emerald-500' :
-                        'bg-muted text-muted-foreground border-border'
-                      }`}>
-                        {isCompleted ? <Check size={12} /> : idx + 1}
-                      </div>
-                      <span className={`text-[10px] font-extrabold mt-1 ${isCurrent ? 'text-primary' : isCompleted ? 'text-foreground' : 'text-muted-foreground'}`}>
-                        {step}
-                      </span>
-                    </div>
-                  );
-                })}
+            {/* Delivery Progress Timeline Tracker / Cancelled or Returned Banner */}
+            {selectedOrder.deliveryStatus === 'Returned' ? (
+              <div className="bg-purple-500/10 border border-purple-500/30 p-3.5 sm:p-4 rounded-2xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
+                  <RotateCcw size={18} />
+                </div>
+                <div>
+                  <p className="text-xs sm:text-sm font-black text-purple-700 dark:text-purple-300">
+                    Order Returned
+                  </p>
+                  <p className="text-[11px] text-purple-600/80 dark:text-purple-400/80 font-medium">
+                    This order has been marked as returned after delivery/dispatch.
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : selectedOrder.deliveryStatus === 'Cancelled' ? (
+              <div className="bg-rose-500/10 border border-rose-500/30 p-3.5 sm:p-4 rounded-2xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-xl bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <XCircle size={18} />
+                </div>
+                <div>
+                  <p className="text-xs sm:text-sm font-black text-rose-700 dark:text-rose-300">
+                    Order Cancelled
+                  </p>
+                  <p className="text-[11px] text-rose-600/80 dark:text-rose-400/80 font-medium">
+                    This order was cancelled and will not be fulfilled.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-muted/30 border border-border/60 p-3 sm:p-4 rounded-2xl space-y-2">
+                <p className="text-[10px] text-muted-foreground uppercase tracking-wider font-extrabold flex items-center gap-1">
+                  <Truck size={13} className="text-primary" />
+                  <span>Delivery Timeline Tracker</span>
+                </p>
+                
+                <div className="flex items-center justify-between overflow-x-auto pb-1 pt-1 gap-2 scrollbar-none">
+                  {ORDER_STEPS.map((step, idx) => {
+                    const currentIdx = ORDER_STEPS.indexOf((selectedOrder.deliveryStatus || 'Pending') as any);
+                    const isCompleted = currentIdx >= 0 && idx <= currentIdx;
+                    const isCurrent = step === (selectedOrder.deliveryStatus || 'Pending');
+
+                    return (
+                      <div key={step} className="flex flex-col items-center min-w-[68px] text-center shrink-0">
+                        <div className={`h-6 w-6 rounded-full flex items-center justify-center text-[10px] font-black border transition ${
+                          isCurrent ? 'bg-primary text-white border-primary shadow-xs ring-2 ring-primary/20' :
+                          isCompleted ? 'bg-emerald-500 text-white border-emerald-500' :
+                          'bg-muted text-muted-foreground border-border'
+                        }`}>
+                          {isCompleted ? <Check size={12} /> : idx + 1}
+                        </div>
+                        <span className={`text-[10px] font-extrabold mt-1 whitespace-nowrap ${isCurrent ? 'text-primary' : isCompleted ? 'text-foreground' : 'text-muted-foreground'}`}>
+                          {step}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Purchased Items List (Enriched with Prominent Sizes) */}
             <div className="space-y-2.5">
@@ -1324,7 +1367,7 @@ export default function AdminOrdersPage() {
 
               <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                 {selectedOrder.items?.map((item: any, idx: number) => {
-                  const itemTitle = item.product?.title || `Product Item #${idx + 1}`;
+                  const itemTitle = item.product?.title || item.title || item.name || `Product Item #${idx + 1}`;
                   const itemImg = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
                   const { size, color, extraAttributes } = getOrderItemAttributes(item);
                   const qty = item.quantity || 1;
@@ -1521,20 +1564,28 @@ export default function AdminOrdersPage() {
             <div className="space-y-2">
               <p className="text-[10px] font-extrabold text-foreground uppercase tracking-wider">Select New Status</p>
               <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
-                {STATUS_TABS.filter(s => s !== 'All').map((s) => {
+                {ORDER_STATUSES.map((s) => {
                   const isSelected = (statusModalOrder.deliveryStatus || 'Pending') === s;
+                  const isReturnedOption = s === 'Returned';
                   return (
                     <button
                       key={s}
                       onClick={async () => {
                         await handleUpdateStatus(statusModalOrder._id, s);
+                        if (selectedOrder && selectedOrder._id === statusModalOrder._id) {
+                          setSelectedOrder({ ...selectedOrder, deliveryStatus: s });
+                        }
                         setStatusModalOrder(null);
                       }}
                       disabled={isUpdating}
                       className={`p-2.5 rounded-xl border text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                        isSelected 
-                          ? 'bg-primary text-white border-primary shadow-xs' 
-                          : 'bg-muted/50 border-border text-foreground hover:bg-muted hover:border-primary/50'
+                        isSelected
+                          ? isReturnedOption
+                            ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
+                            : 'bg-primary text-white border-primary shadow-xs'
+                          : isReturnedOption
+                            ? 'bg-purple-500/10 border-purple-500/30 text-purple-600 dark:text-purple-400 hover:bg-purple-500/20'
+                            : 'bg-muted/50 border-border text-foreground hover:bg-muted hover:border-primary/50'
                       }`}
                     >
                       <span>{s}</span>

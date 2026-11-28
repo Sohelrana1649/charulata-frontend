@@ -8,6 +8,7 @@ export interface ICartSnapshotItem {
   image?: string;
   selectedColor?: string;
   selectedSize?: string;
+  selectedAttributes?: Record<string, string>;
 }
 
 export interface ISaveLeadPayload {

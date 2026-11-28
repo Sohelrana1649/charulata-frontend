@@ -9,6 +9,7 @@ import { useGetProfileQuery, useUpdateProfileMutation } from '@/store/api/authAp
 import { useUploadImageMutation } from '@/store/api/adminApi';
 import { getUserAvatarUrl, getFallbackAvatarUrl, saveUserAvatarLocally } from '@/utils/avatarHelper';
 import { getOrderItemAttributes } from '@/utils/productVariants';
+import { STATUS_BADGE_COLORS } from '@/constants/orderStatus';
 import { useGetOrderHistoryQuery } from '@/store/api/orderApi';
 import {
   useAddAddressMutation,
@@ -452,15 +453,7 @@ function ProfileContent() {
   // Synchronized Avatar across banner, form, and header
   const currentAvatar = profileForm.profileImage || getUserAvatarUrl(user) || getFallbackAvatarUrl(user);
 
-  const statusColors: Record<string, string> = {
-    Pending: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
-    Confirmed: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20',
-    Processing: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20',
-    Packed: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20',
-    Shipped: 'bg-pink-500/10 text-pink-600 dark:text-pink-400 border-pink-500/20',
-    Delivered: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-    Cancelled: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
-  };
+  const statusColors = STATUS_BADGE_COLORS;
 
   return (
     <div className="flex-1 w-full bg-background text-foreground min-h-screen py-8 sm:py-12 font-sans overflow-x-hidden">

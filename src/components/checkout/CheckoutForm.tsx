@@ -20,6 +20,7 @@ import { useGetSettingsQuery } from '@/store/api/settingsApi';
 import { getGuestCart, removeFromGuestCart, clearGuestCart, updateGuestCartQuantity } from '@/utils/guestCart';
 import { getThanasForDistrict, IThana } from '@/data/bangladeshLocations';
 import { formatOrderDisplayAddress, parseAndFormatOrderAddress } from '@/utils/orderAddress';
+import { getOrderItemAttributes, toPlainAttrs } from '@/utils/productVariants';
 
 const BANGLA_DISTRICT_MAP: Record<string, string> = {
   'ঢাকা': 'Dhaka',
@@ -679,14 +680,17 @@ export default function CheckoutForm({ initialDistricts = [] }: CheckoutFormProp
       const rawProdId = it.product?._id || it.product || it._id;
       const prodId = rawProdId ? String(rawProdId) : undefined;
       const img = it.image || it.product?.productImages?.[0] || it.productImages?.[0];
+      const { size, color } = getOrderItemAttributes(it);
+      const plainAttrs = toPlainAttrs(it.selectedAttributes);
       return {
         productId: prodId && prodId.length === 24 ? prodId : undefined,
         name: it.title || it.product?.title || it.name || 'Product',
         quantity: Number(it.quantity) || 1,
         price: Number(it.price || it.salePrice || 0),
         image: typeof img === 'string' ? img : undefined,
-        selectedColor: it.selectedColor ? String(it.selectedColor) : undefined,
-        selectedSize: it.selectedSize ? String(it.selectedSize) : undefined
+        selectedColor: color ? String(color) : undefined,
+        selectedSize: size ? String(size) : undefined,
+        selectedAttributes: Object.keys(plainAttrs).length > 0 ? plainAttrs : undefined,
       };
     });
     const cartTotal = subTotal || 0;

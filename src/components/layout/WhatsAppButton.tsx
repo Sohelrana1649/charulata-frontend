@@ -44,7 +44,7 @@ export default function WhatsAppButton() {
       ref={containerRef}
       className={`fixed ${
         isProductDetailPage
-          ? 'bottom-20'
+          ? 'bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]'
           : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
       } md:bottom-6 right-4 sm:right-6 z-[45] flex flex-col items-center select-none`}
     >

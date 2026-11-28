@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useTrackOrderMutation } from '@/store/api/orderApi';
 import { Package, Truck, Search, Calendar, User, MapPin, DollarSign, Loader2, Download } from 'lucide-react';
 import { downloadInvoicePdf } from '@/utils/invoicePdf';
+import { STATUS_BADGE_COLORS } from '@/constants/orderStatus';
 
 export default function TrackOrderPage() {
   const [trackOrder, { isLoading }] = useTrackOrderMutation();
@@ -44,16 +45,7 @@ export default function TrackOrderPage() {
     }
   };
 
-  const statusColors: Record<string, string> = {
-    Pending: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/25',
-    Confirmed: 'bg-blue-500/10 text-blue-500 border-blue-500/25',
-    Processing: 'bg-indigo-500/10 text-indigo-500 border-indigo-500/25',
-    Packed: 'bg-purple-500/10 text-purple-500 border-purple-500/25',
-    Shipped: 'bg-pink-500/10 text-pink-500 border-pink-500/25',
-    'Out for delivery': 'bg-cyan-500/10 text-cyan-500 border-cyan-500/25',
-    Delivered: 'bg-green-500/10 text-green-500 border-green-500/25',
-    Cancelled: 'bg-red-500/10 text-red-500 border-red-500/25',
-  };
+  const statusColors = STATUS_BADGE_COLORS;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 flex-1 w-full">

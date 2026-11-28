@@ -63,11 +63,13 @@ export default function Footer() {
 
   const isAdminPage = pathname?.startsWith('/admin');
   const isCheckoutPage = pathname === '/checkout';
+  const isProductDetailPage = /^\/products\/[^/]+$/.test(pathname || '');
 
   // Do not render footer on admin dashboard or checkout page
   if (isAdminPage || isCheckoutPage) return null;
 
   return (
+    <>
     <footer
       role="contentinfo"
       className="relative bg-zinc-950 text-zinc-300 border-t border-zinc-800/90 overflow-hidden"
@@ -642,5 +644,13 @@ export default function Footer() {
 
       </div>
     </footer>
+    {/* Mobile spacer for Product Details sticky order bar (BottomNav returns null on product pages) */}
+    {isProductDetailPage && (
+      <div
+        aria-hidden="true"
+        className="md:hidden shrink-0 h-[calc(3.5rem+env(safe-area-inset-bottom,0px))] bg-zinc-950"
+      />
+    )}
+    </>
   );
 }
