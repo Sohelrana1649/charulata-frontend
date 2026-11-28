@@ -6,6 +6,7 @@ import { useGetOrderHistoryQuery } from '@/store/api/orderApi';
 import { useAppSelector } from '@/store/hooks';
 import { ClipboardList, Calendar, DollarSign, Package, MapPin, Loader2, ChevronDown, ChevronUp, Download } from 'lucide-react';
 import { downloadInvoicePdf } from '@/utils/invoicePdf';
+import { getOrderItemAttributes } from '@/utils/productVariants';
 
 export default function OrderHistoryPage() {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
@@ -160,17 +161,25 @@ export default function OrderHistoryPage() {
                     <div>
                       <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Order Items</h3>
                       <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl divide-y divide-[var(--border)] overflow-hidden">
-                        {order.items?.map((item: any, idx: number) => (
-                          <div key={idx} className="p-4 flex items-center justify-between text-xs sm:text-sm">
-                            <div>
-                               <p className="font-semibold text-[var(--foreground)]">{item.product?.title || 'Product'}</p>
-                              <p className="text-[11px] text-gray-400 mt-0.5">
-                                Qty: {item.quantity} {item.selectedColor ? `| Color: ${item.selectedColor}` : ''} {item.selectedSize ? `| Size: ${item.selectedSize}` : ''}
-                              </p>
+                        {order.items?.map((item: any, idx: number) => {
+                          const { size, color, extraAttributes } = getOrderItemAttributes(item);
+                          const attrText = [
+                            size ? `Size: ${size}` : '',
+                            color ? `Color: ${color}` : '',
+                            ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
+                          ].filter(Boolean).join(' | ');
+                          return (
+                            <div key={idx} className="p-4 flex items-center justify-between text-xs sm:text-sm">
+                              <div>
+                                <p className="font-semibold text-[var(--foreground)]">{item.product?.title || 'Product'}</p>
+                                <p className="text-[11px] text-gray-400 mt-0.5">
+                                  Qty: {item.quantity}{attrText ? ` | ${attrText}` : ''}
+                                </p>
+                              </div>
+                              <span className="font-bold text-[var(--foreground)]">BDT {item.price * item.quantity}</span>
                             </div>
-                            <span className="font-bold text-[var(--foreground)]">BDT {item.price * item.quantity}</span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
 

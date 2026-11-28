@@ -594,7 +594,7 @@ export default function ProductDetailClient({
 
   if (isLoading && !product) {
     return (
-      <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full py-4 sm:py-8 flex-1 space-y-8 sm:space-y-12 min-h-[85vh] animate-fadeIn">
+      <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full pt-4 pb-24 sm:pt-8 md:pb-8 flex-1 space-y-8 sm:space-y-12 min-h-[85vh] animate-fadeIn">
         <div className="flex items-center space-x-2 py-1">
           <div className="h-4 w-16 shimmer-bg rounded-md" />
           <div className="h-4 w-3 shimmer-bg rounded-md" />
@@ -719,7 +719,7 @@ export default function ProductDetailClient({
 
   return (
     <>
-    <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full py-4 sm:py-8 flex-1 space-y-8 sm:space-y-12">
+    <div className="mx-auto max-w-[1536px] 2xl:max-w-[1680px] px-4 sm:px-6 lg:px-10 xl:px-12 w-full pt-4 pb-24 sm:pt-8 md:pb-8 flex-1 space-y-8 sm:space-y-12">
 
       {/* Sleek Breadcrumb Navigation Bar */}
       <nav className="flex items-center space-x-1.5 text-xs text-muted-foreground overflow-x-auto scrollbar-none py-1">
@@ -1617,53 +1617,78 @@ export default function ProductDetailClient({
         </div>
       )}
 
-      {/* Spacer for mobile sticky bar */}
-      <div aria-hidden="true" className="md:hidden h-14 !mt-0" />
     </div>
 
-      {/* ─── Mobile Fixed Sticky Order Bar (outside space-y container so margin-block-end never pushes it up) ─── */}
-      <div className="fixed left-0 right-0 bottom-0 m-0 z-40 md:hidden bg-card/95 backdrop-blur-md border-t border-border/60 shadow-[0_-4px_16px_rgba(0,0,0,0.1)] px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
-        <div className="flex items-center gap-2 max-w-lg mx-auto">
-          {/* Price */}
-          <div className="shrink-0 min-w-[60px]">
-            <span className="text-lg font-extrabold text-foreground">৳{finalUnitPrice.toLocaleString()}</span>
+      {/* ─── Mobile Fixed Sticky Order Bar (Daraz Parallelogram Shape + Brand Red Palette) ─── */}
+      <div
+        className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-white border-t border-border shadow-[0_-2px_10px_rgba(0,0,0,0.08)]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="flex items-stretch h-14 w-full">
+          {/* Left: Price Block (~28% width) */}
+          <div className="w-[28%] shrink-0 flex flex-col justify-center px-2.5 leading-tight overflow-hidden">
+            <span className="text-primary font-bold text-base leading-tight truncate">
+              ৳{finalUnitPrice.toLocaleString()}
+            </span>
             {isSale && (
-              <span className="block text-xs text-muted-foreground line-through">৳{price.toLocaleString()}</span>
+              <span className="text-muted-foreground line-through text-xs leading-tight truncate">
+                ৳{price.toLocaleString()}
+              </span>
             )}
           </div>
 
-          {/* Add to Cart */}
-          <button
-            onClick={handleAddToCart}
-            disabled={isAdding || !isInStock}
-            className={`flex-1 border-2 py-2.5 rounded-lg font-bold text-[13px] transition-all duration-150 flex items-center justify-center space-x-1.5 ${!isInStock
-                ? 'border-border text-muted-foreground bg-muted/40 cursor-not-allowed opacity-60'
-                : `border-primary text-primary bg-card active:scale-[0.97] cursor-pointer ${isCartBouncing ? 'animate-cart-bounce' : ''}`
+          {/* Right: Slanted Parallelogram Buttons */}
+          <div className="flex-1 flex items-stretch h-full min-w-0">
+            {/* Add to Cart (Lighter Tint Gradient of Brand Red) */}
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              disabled={isAdding || !isInStock}
+              style={{
+                clipPath: 'polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%)',
+              }}
+              className={`flex-1 h-full rounded-none m-0 pl-1 pr-2.5 flex items-center justify-center gap-1.5 text-[15px] font-semibold text-center whitespace-nowrap transition active:brightness-90 ${
+                !isInStock
+                  ? 'bg-muted text-muted-foreground cursor-not-allowed opacity-60'
+                  : 'bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-rose-600)_74%,white)_0%,var(--color-rose-500)_100%)] text-white cursor-pointer'
               }`}
-          >
-            {isAdding ? (
-              <Loader2 className="animate-spin h-4 w-4" />
-            ) : (
-              <>
-                <ShoppingBag size={15} />
-                <span>{t('product.addToCart')}</span>
-              </>
-            )}
-          </button>
+            >
+              {isAdding ? (
+                <>
+                  <Loader2 className="animate-spin h-4 w-4 shrink-0" />
+                  <span>{locale === 'bn' ? 'যোগ হচ্ছে...' : 'Adding...'}</span>
+                </>
+              ) : !isInStock ? (
+                <span>{locale === 'bn' ? 'স্টক আউট' : 'Stock Out'}</span>
+              ) : (
+                <span className={isCartBouncing ? 'inline-block animate-cart-bounce' : undefined}>
+                  {t('product.addToCart')}
+                </span>
+              )}
+            </button>
 
-          {/* Buy Now */}
-          <button
-            onClick={handleBuyNow}
-            disabled={isAdding || !isInStock}
-            className={`flex-1 py-2.5 rounded-lg font-bold text-[13px] transition-all duration-150 flex items-center justify-center space-x-1.5 ${isInStock
-                ? 'bg-primary text-primary-foreground active:scale-[0.97] shadow-sm cursor-pointer'
-                : 'bg-muted text-muted-foreground cursor-not-allowed opacity-60'
+            {/* Buy Now (Brand Red to Darker Brand Red Gradient) */}
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              disabled={isAdding || !isInStock}
+              style={{
+                clipPath: 'polygon(14px 0, 100% 0, 100% 100%, 0 100%)',
+                marginLeft: '-14px',
+              }}
+              className={`flex-1 h-full rounded-none my-0 mr-0 pl-2.5 pr-1 flex items-center justify-center text-[15px] font-bold text-center whitespace-nowrap transition active:brightness-90 ${
+                isInStock
+                  ? 'bg-gradient-to-r from-rose-600 to-rose-700 text-white cursor-pointer'
+                  : 'bg-muted text-muted-foreground cursor-not-allowed opacity-60'
               }`}
-          >
-            {!isInStock
-              ? <span>{locale === 'bn' ? 'স্টক আউট' : 'Stock Out'}</span>
-              : <span>{locale === 'bn' ? 'Buy Now' : 'Buy Now'}</span>}
-          </button>
+            >
+              <span>
+                {!isInStock
+                  ? (locale === 'bn' ? 'স্টক আউট' : 'Stock Out')
+                  : 'Buy Now'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 

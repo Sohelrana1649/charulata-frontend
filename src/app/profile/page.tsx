@@ -8,6 +8,7 @@ import { logout, updateUser } from '@/store/authSlice';
 import { useGetProfileQuery, useUpdateProfileMutation } from '@/store/api/authApi';
 import { useUploadImageMutation } from '@/store/api/adminApi';
 import { getUserAvatarUrl, getFallbackAvatarUrl, saveUserAvatarLocally } from '@/utils/avatarHelper';
+import { getOrderItemAttributes } from '@/utils/productVariants';
 import { useGetOrderHistoryQuery } from '@/store/api/orderApi';
 import {
   useAddAddressMutation,
@@ -1274,6 +1275,12 @@ function ProfileContent() {
                 <div className="space-y-2">
                   {selectedOrder.items?.map((item: any, idx: number) => {
                     const itemImg = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
+                    const { size, color, extraAttributes } = getOrderItemAttributes(item);
+                    const attrText = [
+                      size ? `Size: ${size}` : '',
+                      color ? `Color: ${color}` : '',
+                      ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
+                    ].filter(Boolean).join(' | ');
                     return (
                       <div key={idx} className="flex items-center justify-between py-2 border-b border-border/60 last:border-0 gap-3">
                         <div className="flex items-center space-x-3">
@@ -1283,7 +1290,7 @@ function ProfileContent() {
                           <div>
                             <p className="text-xs font-bold text-foreground">{item.product?.title || `Product #${idx + 1}`}</p>
                             <p className="text-[10px] text-muted-foreground font-medium">
-                              Qty: {item.quantity} {item.selectedColor ? `| Color: ${item.selectedColor}` : ''} {item.selectedSize ? `| Size: ${item.selectedSize}` : ''}
+                              Qty: {item.quantity}{attrText ? ` | ${attrText}` : ''}
                             </p>
                           </div>
                         </div>

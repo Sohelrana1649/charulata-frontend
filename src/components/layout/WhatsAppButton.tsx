@@ -29,6 +29,7 @@ export default function WhatsAppButton() {
   // Do not render on admin dashboard or checkout page
   const isAdminPage = pathname?.startsWith('/admin');
   const isCheckoutPage = pathname === '/checkout';
+  const isProductDetailPage = /^\/products\/[^/]+$/.test(pathname || '');
 
   if (!pathname || isAdminPage || isCheckoutPage) {
     return null;
@@ -41,7 +42,11 @@ export default function WhatsAppButton() {
   return (
     <div
       ref={containerRef}
-      className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 sm:right-6 z-[45] flex flex-col items-center select-none"
+      className={`fixed ${
+        isProductDetailPage
+          ? 'bottom-20'
+          : 'bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))]'
+      } md:bottom-6 right-4 sm:right-6 z-[45] flex flex-col items-center select-none`}
     >
       {/* Expandable Speed-Dial Action Buttons (Revealed when Open) */}
       <div

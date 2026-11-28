@@ -1,6 +1,7 @@
 import { toast } from 'react-toastify';
 import { HIND_SILIGURI_REGULAR_BASE64, HIND_SILIGURI_BOLD_BASE64 } from '@/lib/fonts/hindSiliguriBase64';
 import { formatOrderDisplayAddress } from '@/utils/orderAddress';
+import { getOrderItemAttributes } from '@/utils/productVariants';
 
 /**
  * Universal High-Precision Invoice PDF Generator for Charulata Lifestyle.
@@ -360,11 +361,11 @@ export const downloadInvoicePdf = (order: any) => {
           const qty = Number(item.quantity) || 1;
           const itemTotal = itemPrice * qty;
           const rawSku = item.sku || item.product?.sku || '';
-          const color = item.selectedColor || item.color;
-          const size = item.selectedSize || item.size;
+          const { size, color, extraAttributes } = getOrderItemAttributes(item);
           const details = [
-            color ? `কালার: ${color}` : '',
             size ? `সাইজ: ${size}` : '',
+            color ? `কালার: ${color}` : '',
+            ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
             rawSku ? `SKU: ${rawSku}` : ''
           ].filter(Boolean).join(' | ');
 

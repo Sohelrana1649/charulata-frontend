@@ -38,6 +38,7 @@ import { useGetOrderDetailsQuery } from '@/store/api/orderApi';
 import { useCompleteProfileMutation } from '@/store/api/userApi';
 import { downloadInvoicePdf } from '@/utils/invoicePdf';
 import { parseAndFormatOrderAddress } from '@/utils/orderAddress';
+import { getOrderItemAttributes } from '@/utils/productVariants';
 import { trackMetaPurchase, getCatalogProductId } from '@/components/analytics/FacebookPixel';
 
 export default function OrderSuccessPage() {
@@ -527,8 +528,7 @@ export default function OrderSuccessPage() {
                 const unitPrice = Number(item.price) || Number(prod.salePrice) || Number(prod.price) || 0;
                 const qty = Number(item.quantity) || 1;
                 const itemTotal = unitPrice * qty;
-                const color = item.selectedColor || item.color;
-                const size = item.selectedSize || item.size;
+                const { size, color, extraAttributes } = getOrderItemAttributes(item);
                 const sku = item.sku || prod.sku;
 
                 return (
@@ -552,16 +552,24 @@ export default function OrderSuccessPage() {
                           )}
                         </h3>
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                          {color && (
-                            <span className="px-2 py-0.5 rounded bg-muted font-medium">
-                              {locale === 'bn' ? `কালার: ${color}` : `Color: ${color}`}
-                            </span>
-                          )}
                           {size && (
-                            <span className="px-2 py-0.5 rounded bg-muted font-medium">
+                            <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 font-bold">
                               {locale === 'bn' ? `সাইজ: ${size}` : `Size: ${size}`}
                             </span>
                           )}
+                          {color && (
+                            <span className="px-2 py-0.5 rounded-md bg-muted text-foreground border border-border font-semibold">
+                              {locale === 'bn' ? `কালার: ${color}` : `Color: ${color}`}
+                            </span>
+                          )}
+                          {extraAttributes.map((attr) => (
+                            <span
+                              key={attr.key}
+                              className="px-2 py-0.5 rounded-md bg-muted text-foreground border border-border font-semibold"
+                            >
+                              {attr.key}: {attr.value}
+                            </span>
+                          ))}
                           {sku && (
                             <span className="text-[10px] font-mono text-muted-foreground">
                               SKU: {sku}

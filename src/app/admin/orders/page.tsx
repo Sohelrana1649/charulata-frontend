@@ -40,6 +40,7 @@ import {
 import { toast } from 'react-toastify';
 import Image from '@/components/SafeImage';
 import { parseAndFormatOrderAddress, formatOrderDisplayAddress } from '@/utils/orderAddress';
+import { getOrderItemAttributes } from '@/utils/productVariants';
 
 const STATUS_TABS = ['All', 'Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
 const ORDER_STEPS = ['Pending', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Delivered'];
@@ -130,8 +131,10 @@ export default function AdminOrdersPage() {
     const itemsHtml = (order.items || []).map((item: any, idx: number) => {
       const title = item.product?.title || `Product Item #${idx + 1}`;
       const sku = item.product?.sku ? `SKU: ${item.product.sku}` : '';
-      const size = item.selectedSize || item.size || '-';
-      const color = item.selectedColor || item.color || '-';
+      const { size: rawSize, color: rawColor, extraAttributes } = getOrderItemAttributes(item);
+      const size = rawSize || '-';
+      const color = rawColor || '-';
+      const extraMeta = extraAttributes.map((a) => `${a.key}: ${a.value}`).join(' | ');
       const qty = item.quantity || 1;
       const price = item.price || 0;
       const total = price * qty;
@@ -141,6 +144,7 @@ export default function AdminOrdersPage() {
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0;">
             <strong style="color: #0f172a;">${title}</strong>
             ${sku ? `<br><span style="font-size: 11px; color: #64748b;">${sku}</span>` : ''}
+            ${extraMeta ? `<br><span style="font-size: 11px; color: #475569;">${extraMeta}</span>` : ''}
           </td>
           <td style="padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: center;">
             <span style="background: #e0e7ff; color: #3730a3; padding: 3px 8px; border-radius: 4px; font-weight: bold; font-size: 11px;">
@@ -285,9 +289,16 @@ export default function AdminOrdersPage() {
 
     const headers = ['Order ID', 'Customer Name', 'Recipient Phone', 'Address', 'Date', 'Items Summary', 'Total (BDT)', 'Payment', 'Status'];
     const rows = ordersList.map(order => {
-      const itemsSummary = (order.items || []).map((i: any) => 
-        `${i.product?.title || 'Item'} (Size: ${i.selectedSize || i.size || '-'}, Qty: ${i.quantity || 1})`
-      ).join('; ');
+      const itemsSummary = (order.items || []).map((i: any) => {
+        const { size, color, extraAttributes } = getOrderItemAttributes(i);
+        const parts = [
+          size ? `Size: ${size}` : '',
+          color ? `Color: ${color}` : '',
+          ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
+          `Qty: ${i.quantity || 1}`,
+        ].filter(Boolean).join(', ');
+        return `${i.product?.title || 'Item'} (${parts})`;
+      }).join('; ');
 
       return [
         escapeCsvCell(order.orderId),
@@ -359,9 +370,16 @@ export default function AdminOrdersPage() {
     </thead>
     <tbody>
       ${ordersList.map(order => {
-        const itemsSummary = (order.items || []).map((i: any) => 
-          `${i.product?.title || 'Item'} (${i.selectedSize || i.size || 'M'}, x${i.quantity || 1})`
-        ).join(', ');
+        const itemsSummary = (order.items || []).map((i: any) => {
+          const { size, color, extraAttributes } = getOrderItemAttributes(i);
+          const parts = [
+            size ? `Size: ${size}` : '',
+            color ? `Color: ${color}` : '',
+            ...extraAttributes.map((a) => `${a.key}: ${a.value}`),
+            `x${i.quantity || 1}`,
+          ].filter(Boolean).join(', ');
+          return `${i.product?.title || 'Item'} (${parts})`;
+        }).join(', ');
         return `
           <tr>
             <td>${order.orderId}</td>
@@ -710,8 +728,7 @@ export default function AdminOrdersPage() {
                     {items.map((item: any, idx: number) => {
                       const itemTitle = item.product?.title || `Item #${idx + 1}`;
                       const itemImg = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
-                      const size = item.selectedSize || item.size;
-                      const color = item.selectedColor || item.color;
+                      const { size, color, extraAttributes } = getOrderItemAttributes(item);
                       const qty = item.quantity || 1;
 
                       return (
@@ -730,9 +747,14 @@ export default function AdminOrdersPage() {
                                 )}
                                 {color && (
                                   <span className="px-1.5 py-0.2 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[9px] font-bold rounded border border-blue-500/20">
-                                    {color}
+                                    Color: {color}
                                   </span>
                                 )}
+                                {extraAttributes.map((attr) => (
+                                  <span key={attr.key} className="px-1.5 py-0.2 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[9px] font-bold rounded border border-amber-500/20">
+                                    {attr.key}: {attr.value}
+                                  </span>
+                                ))}
                                 <span className="px-1.5 py-0.2 bg-muted text-foreground text-[9px] font-black rounded border border-border">
                                   Qty: {qty}
                                 </span>
@@ -886,8 +908,7 @@ export default function AdminOrdersPage() {
                       <td className="py-3.5 px-4">
                         <div className="space-y-1 max-w-xs">
                           {items.slice(0, 2).map((item: any, idx: number) => {
-                            const size = item.selectedSize || item.size;
-                            const color = item.selectedColor || item.color;
+                            const { size, color, extraAttributes } = getOrderItemAttributes(item);
                             const qty = item.quantity || 1;
                             const title = item.product?.title || `Item #${idx + 1}`;
                             const img = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
@@ -899,7 +920,7 @@ export default function AdminOrdersPage() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <p className="font-semibold text-foreground truncate text-[11px] max-w-[160px]">{title}</p>
-                                  <div className="flex items-center gap-1">
+                                  <div className="flex items-center gap-1 flex-wrap">
                                     {size && (
                                       <span className="px-1.5 py-0.2 bg-primary/10 text-primary text-[9px] font-black rounded border border-primary/20">
                                         Size: {size}
@@ -907,9 +928,14 @@ export default function AdminOrdersPage() {
                                     )}
                                     {color && (
                                       <span className="px-1.5 py-0.2 bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[9px] font-bold rounded border border-blue-500/20">
-                                        {color}
+                                        Color: {color}
                                       </span>
                                     )}
+                                    {extraAttributes.map((attr) => (
+                                      <span key={attr.key} className="px-1.5 py-0.2 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[9px] font-bold rounded border border-amber-500/20">
+                                        {attr.key}: {attr.value}
+                                      </span>
+                                    ))}
                                     <span className="text-[10px] text-muted-foreground font-black">x{qty}</span>
                                   </div>
                                 </div>
@@ -1300,11 +1326,10 @@ export default function AdminOrdersPage() {
                 {selectedOrder.items?.map((item: any, idx: number) => {
                   const itemTitle = item.product?.title || `Product Item #${idx + 1}`;
                   const itemImg = item.product?.productImages?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=400';
-                  const size = item.selectedSize || item.size;
-                  const color = item.selectedColor || item.color;
+                  const { size, color, extraAttributes } = getOrderItemAttributes(item);
                   const qty = item.quantity || 1;
                   const price = item.price || 0;
-                  const sku = item.product?.sku;
+                  const sku = item.sku || item.product?.sku;
 
                   return (
                     <div key={idx} className="flex items-center justify-between p-3 bg-muted/30 border border-border/60 rounded-xl gap-3">
@@ -1328,15 +1353,11 @@ export default function AdminOrdersPage() {
                             </span>
                           )}
                           
-                          {/* Prominent Attributes: Size & Color Badges */}
+                          {/* Prominent Attributes: Size, Color & Custom Attributes Badges */}
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            {size ? (
+                            {size && (
                               <span className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] sm:text-xs font-black rounded-md border border-primary/20">
                                 Size: {size}
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 bg-muted text-muted-foreground text-[10px] rounded border border-border">
-                                Size: Standard
                               </span>
                             )}
 
@@ -1345,6 +1366,15 @@ export default function AdminOrdersPage() {
                                 Color: {color}
                               </span>
                             )}
+
+                            {extraAttributes.map((attr) => (
+                              <span
+                                key={attr.key}
+                                className="px-2 py-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] sm:text-xs font-bold rounded-md border border-amber-500/20"
+                              >
+                                {attr.key}: {attr.value}
+                              </span>
+                            ))}
 
                             <span className="px-2 py-0.5 bg-muted text-foreground text-[10px] sm:text-xs font-black rounded-md border border-border">
                               Qty: {qty}

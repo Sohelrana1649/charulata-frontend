@@ -230,3 +230,76 @@ export const getColorHex = (value: string): string | null => {
   return COLOR_HEX[nfc.toLowerCase()] || COLOR_HEX[nfc] || COLOR_HEX[v] || null;
 };
 
+export interface OrderItemAttributesInfo {
+  size?: string;
+  color?: string;
+  extraAttributes: Array<{ key: string; value: string }>;
+}
+
+/**
+ * Extracts Size, Color/colour, and any additional selectedAttributes from an order item.
+ * Handles dynamic DB keys such as "Size", "Size(সাইজ)", "colour", "Color", "colour(কালার)",
+ * as well as legacy item.selectedSize / item.selectedColor fields without duplicating values.
+ */
+export const getOrderItemAttributes = (item: any): OrderItemAttributesInfo => {
+  if (!item || typeof item !== 'object') {
+    return { extraAttributes: [] };
+  }
+
+  let rawAttrs = item.selectedAttributes;
+  if (typeof rawAttrs === 'string') {
+    try {
+      rawAttrs = JSON.parse(rawAttrs);
+    } catch {
+      rawAttrs = undefined;
+    }
+  }
+
+  const plainAttrs: Record<string, string> = {};
+  if (Array.isArray(rawAttrs)) {
+    rawAttrs.forEach((entry: any) => {
+      const k = entry?.key || entry?.name;
+      const v = entry?.value;
+      if (k && v !== undefined && v !== null && String(v).trim() !== '') {
+        plainAttrs[String(k).trim()] = String(v).trim();
+      }
+    });
+  } else {
+    Object.entries(toPlainAttrs(rawAttrs)).forEach(([k, v]) => {
+      if (k && v !== undefined && v !== null && String(v).trim() !== '') {
+        plainAttrs[String(k).trim()] = String(v).trim();
+      }
+    });
+  }
+
+  let size: string | undefined;
+  let color: string | undefined;
+  const extraAttributes: Array<{ key: string; value: string }> = [];
+
+  for (const [key, val] of Object.entries(plainAttrs)) {
+    if (isSizeAttribute(key)) {
+      if (!size) {
+        size = val;
+      } else if (size.toLowerCase() !== val.toLowerCase()) {
+        extraAttributes.push({ key, value: val });
+      }
+    } else if (isColorAttribute(key)) {
+      if (!color) {
+        color = val;
+      } else if (color.toLowerCase() !== val.toLowerCase()) {
+        extraAttributes.push({ key, value: val });
+      }
+    } else {
+      extraAttributes.push({ key, value: val });
+    }
+  }
+
+  const fallbackSize = String(item.selectedSize || item.size || item.variant?.size || '').trim();
+  const fallbackColor = String(item.selectedColor || item.color || item.variant?.color || '').trim();
+
+  if (!size && fallbackSize) size = fallbackSize;
+  if (!color && fallbackColor) color = fallbackColor;
+
+  return { size, color, extraAttributes };
+};
+
