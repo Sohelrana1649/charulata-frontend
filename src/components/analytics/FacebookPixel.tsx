@@ -34,7 +34,7 @@ export const fbEvent = (
     trackMetaCustomEvent(name, options, eventParams?.eventID);
     return;
   }
-  // Note: Purchase is dispatched by the order placement API directly on the server to prevent duplicates
+  // Note: Purchase is never sent from the browser; Backend CAPI dispatches it atomically on Pending → Confirmed
   trackMetaEvent(name, options, undefined, {
     eventId: eventParams?.eventID,
     skipServer: eventParams?.skipServer,
@@ -109,7 +109,8 @@ function PixelTrackerInner() {
           __html: `
 (function() {
   // Purchase is STRICTLY forbidden unless it carries an event ID registered by the verified
-  // order-success flow (trackMetaPurchase). Blocks Event Setup Tool / auto-detected Purchases.
+  // flow. Browser Purchase is disabled (backend CAPI only), so the allowlist stays empty and
+  // every browser Purchase (Event Setup Tool / auto-detected / manual fbq) is blocked.
   window.__CHARULATA_PURCHASE_EIDS__ = window.__CHARULATA_PURCHASE_EIDS__ || [];
   window.__CHARULATA_PURCHASE_AUTHORIZED__ = false;
   window.__charulataIsPurchaseAllowed = function(eid) {

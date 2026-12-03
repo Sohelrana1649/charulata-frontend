@@ -22,8 +22,6 @@ export interface TrackMetaOptions {
 /** Events the backend /tracking/meta-event endpoint accepts (Purchase is server-side from the order API). */
 const CAPI_RELAY_EVENTS = ['ViewContent', 'AddToCart', 'InitiateCheckout', 'Contact', 'Search'];
 
-// PURCHASE_FLAG_PREFIX — guards browser Purchase to fire only once per order
-const PURCHASE_FLAG_PREFIX = 'meta_purchase_tracked_';
 
 const SKU_MAP_STORAGE_KEY = 'meta_catalog_sku_map_v1';
 let skuMapCache: Record<string, string> | null = null;
@@ -42,6 +40,8 @@ const readSkuMap = (): Record<string, string> => {
   return skuMapCache as Record<string, string>;
 };
 
+const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
+
 /** Registers products so product _id can be resolved to the catalog id (SKU) later. */
 export const registerCatalogProducts = (products: any[]): void => {
   if (!Array.isArray(products)) return;
@@ -50,7 +50,7 @@ export const registerCatalogProducts = (products: any[]): void => {
   for (const p of products) {
     const sku = p?.sku ? String(p.sku).trim() : '';
     const id = p?._id || p?.id;
-    if (sku && id && map[String(id)] !== sku) {
+    if (sku && !OBJECT_ID_RE.test(sku) && id && map[String(id)] !== sku) {
       map[String(id)] = sku;
       changed = true;
     }
@@ -89,18 +89,38 @@ export const ensureCatalogSkuMap = async (): Promise<void> => {
  * Meta Feed exports: String(product.sku || product._id || product.id)
  * If the object has no sku (e.g. landing-page payloads), the id is resolved to the sku via the cached map.
  */
+/** Never let a raw MongoDB ObjectId leak into content_ids (it would not match the Meta Catalog retailer_id). */
+const safeCatalogId = (value: string, context?: any): string => {
+  const v = (value || '').trim();
+  if (!v) {
+    console.error('[Meta Catalog ID] Missing product SKU for Meta Catalog retailer_id:', context || 'unknown product');
+    return '';
+  }
+  if (OBJECT_ID_RE.test(v)) {
+    console.error(`[Meta Catalog ID] Blocked MongoDB ObjectId "${v}" from content_ids — valid product.sku required.`);
+    return '';
+  }
+  return v;
+};
+
 export const getCatalogProductId = (product: any): string => {
   if (!product) return '';
   if (typeof product === 'string' || typeof product === 'number') {
     const id = String(product).trim();
-    return readSkuMap()[id] || id;
+    if (!id) return '';
+    return safeCatalogId(readSkuMap()[id] || id, id);
   }
-  const sku = product.sku ? String(product.sku).trim() : '';
-  if (sku) return sku;
+  const sku = product.sku !== undefined && product.sku !== null ? String(product.sku).trim() : '';
+  if (sku) return safeCatalogId(sku, product._id || product.id || product.title);
   const id = product._id || product.id;
-  if (!id) return '';
+  if (!id) {
+    console.error('[Meta Catalog ID] Product has neither sku nor _id:', product?.title || product);
+    return '';
+  }
   const idStr = String(id).trim();
-  return readSkuMap()[idStr] || idStr;
+  const mappedSku = readSkuMap()[idStr];
+  if (mappedSku) return safeCatalogId(mappedSku, idStr);
+  return safeCatalogId(idStr, product?.title || idStr);
 };
 
 /** crypto.randomUUID() with a safe fallback. */
@@ -199,6 +219,10 @@ export const trackMetaEvent = (
   options?: TrackMetaOptions
 ): string => {
   if (typeof window === 'undefined') return '';
+  if (String(eventName || '').trim().toLowerCase() === 'purchase') {
+    console.warn('[Meta Pixel] Browser Purchase is disabled — Purchase is backend CAPI only.');
+    return '';
+  }
 
   const eventId = options?.eventId || generateEventId();
   try {
@@ -223,6 +247,10 @@ export const trackMetaEvent = (
 /** Like trackMetaEvent, but for trackCustom events (browser only; no CAPI relay). */
 export const trackMetaCustomEvent = (eventName: string, customData?: any, eventId?: string): string => {
   if (typeof window === 'undefined') return '';
+  if (String(eventName || '').trim().toLowerCase() === 'purchase') {
+    console.warn('[Meta Pixel] Browser Purchase is disabled — Purchase is backend CAPI only.');
+    return '';
+  }
   const id = eventId || generateEventId();
   try {
     const fbq = (window as any).fbq;
@@ -234,41 +262,14 @@ export const trackMetaCustomEvent = (eventName: string, customData?: any, eventI
 };
 
 /**
- * Fires the browser-only Purchase pixel EXACTLY ONCE per order.
- * Uses eventID = `pur_${orderKey}` which matches the backend CAPI Purchase eventId,
- * so Meta deduplicates them as one event.
- *
- * Does NOT call the backend CAPI relay — the backend fires its own CAPI Purchase
- * when Admin changes order status from Pending → Confirmed.
- *
- * Returns true if the event was fired, false if skipped (duplicate).
+ * DISABLED (Backend-only Meta CAPI Purchase Architecture).
+ * Purchase is sent ONLY by the backend CAPI, atomically once, when Admin changes the
+ * order status Pending → Confirmed (eventID `pur_<orderId>`). This stub is kept only so
+ * any stray import compiles; it never calls fbq and never authorizes the Purchase Shield.
  */
-export const trackMetaPurchase = (orderKey: string, customData: any): boolean => {
-  if (typeof window === 'undefined' || !orderKey) return false;
-
-  const eventId = `pur_${orderKey}`;
-  const flagKey = `${PURCHASE_FLAG_PREFIX}${orderKey}`;
-
-  try {
-    if (localStorage.getItem(flagKey)) return false;
-    localStorage.setItem(flagKey, '1');
-  } catch {
-    // storage unavailable: still fire once for this page load
+export const trackMetaPurchase = (_orderKey?: string, _customData?: any): boolean => {
+  if (process.env.NODE_ENV === 'development') {
+    console.warn('[Meta Pixel] trackMetaPurchase() is disabled — Purchase is backend CAPI only.');
   }
-
-  try {
-    const fbq = (window as any).fbq;
-    if (typeof fbq === 'function') {
-      // Authorize this event ID with the Purchase Shield (FacebookPixel.tsx)
-      const w = window as any;
-      w.__CHARULATA_PURCHASE_EIDS__ = w.__CHARULATA_PURCHASE_EIDS__ || [];
-      w.__CHARULATA_PURCHASE_EIDS__.push(String(eventId));
-      fbq('track', 'Purchase', customData, { eventID: eventId });
-    } else if (process.env.NODE_ENV === 'development') {
-      console.log('[Meta Pixel Log] track: Purchase', customData || '', { eventID: eventId });
-    }
-  } catch {
-    // Silent fail: tracking must never break the UI
-  }
-  return true;
+  return false;
 };

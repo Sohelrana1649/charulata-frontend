@@ -828,8 +828,7 @@ export default function CheckoutForm({ initialDistricts = [] }: CheckoutFormProp
       addPaymentInfoTracked.current = true;
       const apiContentIds = items.map((item: any) => getCatalogProductId(item.product || item)).filter(Boolean);
       fbEvent('track', 'AddPaymentInfo', {
-        content_ids: apiContentIds,
-        content_type: 'product',
+        ...(apiContentIds.length > 0 ? { content_ids: apiContentIds, content_type: 'product' } : {}),
         value: totalAmount,
         currency: 'BDT',
         num_items: items.reduce((acc: number, it: any) => acc + (it.quantity || 1), 0),
