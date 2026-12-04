@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, Suspense } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Script from "next/script";
-import { trackMetaEvent, trackMetaCustomEvent, ensureCatalogSkuMap } from "@/utils/metaTracking";
+import { trackMetaEvent, trackMetaCustomEvent, ensureCatalogSkuMap, captureFbclid } from "@/utils/metaTracking";
 
 export const PIXEL_ID = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID || "1064564773292846";
 
@@ -13,9 +13,11 @@ export {
   getCookie,
   getFbp,
   getFbc,
+  captureFbclid,
   generateEventId,
   sendServerMetaEvent,
   trackMetaEvent,
+  trackOrderPlaced,
   trackMetaPurchase,
 } from "@/utils/metaTracking";
 
@@ -51,6 +53,11 @@ function PixelTrackerInner() {
   useEffect(() => {
     ensureCatalogSkuMap();
   }, []);
+
+  // Persist Click ID (?fbclid=...) as a 90-day _fbc cookie + localStorage on any landing page or route change
+  useEffect(() => {
+    captureFbclid();
+  }, [pathname, searchParams]);
 
   // Capture test_event_code parameter if present in query string
   useEffect(() => {
@@ -126,11 +133,32 @@ function PixelTrackerInner() {
         var q = src.indexOf('?') !== -1 ? src.split('?')[1] : src;
         return new URLSearchParams(q).get(name);
       }
+      if (src.__charulataRaw && typeof src.__charulataRaw === 'string') {
+        var rq = src.__charulataRaw.indexOf('?') !== -1 ? src.__charulataRaw.split('?')[1] : src.__charulataRaw;
+        return new URLSearchParams(rq).get(name);
+      }
       if (typeof FormData !== 'undefined' && src instanceof FormData) return src.get(name);
       if (typeof URLSearchParams !== 'undefined' && src instanceof URLSearchParams) return src.get(name);
     } catch (e) {}
     return null;
   };
+
+  // Tag form-encoded Purchase Blobs created by fbevents.js (Event Setup Tool / Codeless URL rules)
+  if (typeof window.Blob === 'function') {
+    var OrigBlob = window.Blob;
+    var GuardedBlob = function(parts, options) {
+      var b = new OrigBlob(parts, options);
+      try {
+        if (Array.isArray(parts) && parts.length > 0 && typeof parts[0] === 'string' && parts[0].indexOf('Purchase') !== -1) {
+          b.__charulataRaw = parts.join('');
+        }
+      } catch (e) {}
+      return b;
+    };
+    GuardedBlob.prototype = OrigBlob.prototype;
+    try { Object.setPrototypeOf(GuardedBlob, OrigBlob); } catch (e) {}
+    window.Blob = GuardedBlob;
+  }
   // true => request must be dropped
   var shouldBlock = function(url, body) {
     if (!isMetaTr(url)) return false;
@@ -174,7 +202,7 @@ function PixelTrackerInner() {
     };
   }
 
-  // 1x1 image beacons (new Image().src = 'https://www.facebook.com/tr?...')
+  // 1x1 image beacons (new Image().src = '...' or img.setAttribute('src', '...'))
   if (typeof HTMLImageElement !== 'undefined') {
     var imgDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
     if (imgDesc && imgDesc.set && imgDesc.get) {
@@ -187,6 +215,15 @@ function PixelTrackerInner() {
           return imgDesc.set.call(this, val);
         }
       });
+    }
+    var origSetAttr = HTMLImageElement.prototype.setAttribute;
+    if (typeof origSetAttr === 'function') {
+      HTMLImageElement.prototype.setAttribute = function(name, val) {
+        try {
+          if (String(name || '').toLowerCase() === 'src' && shouldBlock(val, null)) return;
+        } catch (e) {}
+        return origSetAttr.apply(this, arguments);
+      };
     }
   }
 
@@ -243,6 +280,28 @@ s.parentNode.insertBefore(t,s)}(window, document,'script',
         };
       }
     });
+  } catch (e) {}
+})();
+
+// Capture ?fbclid=... immediately (case-preserved) into 90-day _fbc cookie + localStorage before init/PageView
+(function() {
+  try {
+    var fbclid = new URLSearchParams(window.location.search).get('fbclid');
+    if (fbclid && fbclid.trim()) {
+      var clean = fbclid.trim();
+      var m = document.cookie.match(/(?:^|; )_fbc=([^;]*)/);
+      var existing = m ? decodeURIComponent(m[1]) : '';
+      if (!existing || existing.slice(-(clean.length + 1)) !== '.' + clean) {
+        var fbc = 'fb.1.' + Date.now() + '.' + clean;
+        var host = window.location.hostname || '';
+        var root = host.slice(-22) === 'charulatalifestyle.com' ? '; domain=.charulatalifestyle.com' : '';
+        var sec = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = '_fbc=' + fbc + '; max-age=7776000; path=/' + root + '; SameSite=Lax' + sec;
+        try { localStorage.setItem('meta_fbc', fbc); } catch (e) {}
+      } else {
+        try { localStorage.setItem('meta_fbc', existing); } catch (e) {}
+      }
+    }
   } catch (e) {}
 })();
 

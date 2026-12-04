@@ -19,8 +19,8 @@ export interface TrackMetaOptions {
   testEventCode?: string;
 }
 
-/** Events the backend /tracking/meta-event endpoint accepts (Purchase is server-side from the order API). */
-const CAPI_RELAY_EVENTS = ['ViewContent', 'AddToCart', 'InitiateCheckout', 'Contact', 'Search'];
+/** Events the backend /tracking/meta-event endpoint accepts (Purchase is server-side on Confirmed only). */
+const CAPI_RELAY_EVENTS = ['ViewContent', 'AddToCart', 'InitiateCheckout', 'Contact', 'Search', 'OrderPlaced'];
 
 
 const SKU_MAP_STORAGE_KEY = 'meta_catalog_sku_map_v1';
@@ -144,14 +144,83 @@ export const getCookie = (name: string): string | undefined => {
 
 export const getFbp = (): string | undefined => getCookie('_fbp');
 
-/** Reads the _fbc cookie; if missing but the URL carries fbclid, builds fb.1.<timestamp>.<fbclid>. */
+const FBC_STORAGE_KEY = 'meta_fbc';
+const FBC_MAX_AGE_SECONDS = 90 * 24 * 60 * 60; // 90 days
+
+/** Writes the _fbc cookie (90 days, shared across www / apex) + localStorage backup. */
+const persistFbc = (fbc: string): void => {
+  if (typeof document === 'undefined' || !fbc) return;
+  try {
+    const host = window.location.hostname;
+    const root = host.endsWith('charulatalifestyle.com') ? '; domain=.charulatalifestyle.com' : '';
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `_fbc=${fbc}; max-age=${FBC_MAX_AGE_SECONDS}; path=/${root}; SameSite=Lax${secure}`;
+    if (!getCookie('_fbc') && root) {
+      document.cookie = `_fbc=${fbc}; max-age=${FBC_MAX_AGE_SECONDS}; path=/; SameSite=Lax${secure}`;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    localStorage.setItem(FBC_STORAGE_KEY, fbc);
+  } catch {
+    // ignore
+  }
+};
+
+/**
+ * Call on every landing / route change. If the URL carries ?fbclid=... and no matching _fbc cookie exists,
+ * stores fb.1.<timestamp>.<fbclid> (fbclid case preserved exactly) in 90-day _fbc cookie + localStorage
+ * so it survives navigation to /checkout.
+ */
+export const captureFbclid = (): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    const rawFbclid = new URLSearchParams(window.location.search).get('fbclid');
+    if (!rawFbclid) {
+      // If _fbc cookie already exists (e.g. written by fbevents.js), mirror it to localStorage
+      const existingCookie = getCookie('_fbc');
+      if (existingCookie) {
+        try { localStorage.setItem(FBC_STORAGE_KEY, existingCookie); } catch { /* ignore */ }
+      }
+      return;
+    }
+    const cleanFbclid = rawFbclid.trim(); // preserve exact uppercase/lowercase characters
+    if (!cleanFbclid) return;
+
+    const existing = getCookie('_fbc');
+    if (existing && existing.endsWith(`.${cleanFbclid}`)) {
+      // Keep localStorage backup in sync without altering the original creation timestamp
+      try { localStorage.setItem(FBC_STORAGE_KEY, existing); } catch { /* ignore */ }
+      return;
+    }
+    persistFbc(`fb.1.${Date.now()}.${cleanFbclid}`);
+  } catch {
+    // ignore
+  }
+};
+
+/** _fbc cookie → localStorage backup → fbclid in the current URL (persisted on the fly). */
 export const getFbc = (): string | undefined => {
   const cookie = getCookie('_fbc');
   if (cookie) return cookie;
   if (typeof window === 'undefined') return undefined;
   try {
+    const stored = localStorage.getItem(FBC_STORAGE_KEY);
+    if (stored) {
+      persistFbc(stored); // restore the cookie if it was cleared
+      return stored;
+    }
+  } catch {
+    // ignore
+  }
+  try {
     const fbclid = new URLSearchParams(window.location.search).get('fbclid');
-    if (fbclid) return `fb.1.${Date.now()}.${fbclid}`;
+    if (fbclid) {
+      const fbc = `fb.1.${Date.now()}.${fbclid.trim()}`;
+      persistFbc(fbc);
+      return fbc;
+    }
   } catch {
     // ignore
   }
@@ -188,12 +257,18 @@ export const sendServerMetaEvent = (
 ): void => {
   if (typeof window === 'undefined' || !eventId) return;
   try {
+    const fbp = getFbp();
+    const fbc = getFbc();
+    const eventSourceUrl = window.location.href;
     const payload = {
       eventName,
       eventId,
-      eventSourceUrl: window.location.href,
+      eventSourceUrl,
+      _eventSourceUrl: eventSourceUrl,
+      _fbp: fbp,
+      _fbc: fbc,
       customData,
-      userData: { fbp: getFbp(), fbc: getFbc(), ...(userData || {}) },
+      userData: { fbp, fbc, ...(userData || {}) },
       testEventCode: testEventCode || getMetaTestEventCode(),
     };
 
@@ -259,6 +334,44 @@ export const trackMetaCustomEvent = (eventName: string, customData?: any, eventI
     // ignore
   }
   return id;
+};
+
+/**
+ * Fires the custom "OrderPlaced" event (Browser Pixel trackCustom + CAPI relay)
+ * with event_id = `placed_${orderId}` when a COD/online order is initially placed (Pending).
+ * Guarded by sessionStorage (`order_placed_${orderId}`) so page refreshes never re-fire it.
+ * Meta does NOT count OrderPlaced as a Purchase conversion.
+ */
+export const trackOrderPlaced = (
+  orderId: string,
+  customData?: any,
+  userData?: MetaUserData
+): boolean => {
+  if (typeof window === 'undefined') return false;
+  const cleanOrderId = String(orderId || '').trim();
+  if (!cleanOrderId) return false;
+
+  const sessionKey = `order_placed_${cleanOrderId}`;
+  try {
+    if (sessionStorage.getItem(sessionKey)) return false;
+    sessionStorage.setItem(sessionKey, '1');
+  } catch {
+    // storage unavailable: proceed once in-memory
+  }
+
+  const eventId = `placed_${cleanOrderId}`;
+  try {
+    const fbq = (window as any).fbq;
+    if (typeof fbq === 'function') {
+      fbq('trackCustom', 'OrderPlaced', customData, { eventID: eventId });
+    } else if (process.env.NODE_ENV === 'development') {
+      console.log('[Meta Pixel Log] trackCustom: OrderPlaced', customData || '', { eventID: eventId });
+    }
+    sendServerMetaEvent('OrderPlaced', eventId, customData, userData);
+  } catch {
+    // Silent fail
+  }
+  return true;
 };
 
 /**

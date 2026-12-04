@@ -39,6 +39,7 @@ import { useCompleteProfileMutation } from '@/store/api/userApi';
 import { downloadInvoicePdf } from '@/utils/invoicePdf';
 import { parseAndFormatOrderAddress } from '@/utils/orderAddress';
 import { getOrderItemAttributes } from '@/utils/productVariants';
+import { trackOrderPlaced, getCatalogProductId } from '@/components/analytics/FacebookPixel';
 
 export default function OrderSuccessPage() {
   const params = useParams();
@@ -149,7 +150,46 @@ export default function OrderSuccessPage() {
     }
   }, [isVerified, Boolean(order)]);
 
-  // Note: Meta Purchase is dispatched exclusively by Backend CAPI when Admin confirms the order (eventID: pur_<orderId>).
+  // Fire custom "OrderPlaced" event (NOT Purchase) once per order session using event_id = `placed_${orderId}`.
+  // Actual Meta "Purchase" is sent ONLY by Backend CAPI when Admin transitions Pending → Confirmed.
+  useEffect(() => {
+    if (!isVerified || !order) return;
+    const invoiceOrderId = String(order.orderId || '').trim();
+    if (!invoiceOrderId) return;
+
+    const orderItems = Array.isArray(order.items) ? order.items : [];
+    const contentIds = orderItems
+      .map((item: any) => {
+        const prod = item.product;
+        if (typeof prod === 'object' && prod !== null) return getCatalogProductId(prod);
+        return getCatalogProductId(item.sku || prod || item);
+      })
+      .filter(Boolean);
+
+    const contents = orderItems
+      .map((item: any) => {
+        const prod = item.product;
+        const id =
+          typeof prod === 'object' && prod !== null
+            ? getCatalogProductId(prod)
+            : getCatalogProductId(item.sku || prod || item);
+        if (!id) return null;
+        return {
+          id,
+          quantity: Number(item.quantity) || 1,
+          item_price: Number(item.price || item.salePrice || 0),
+        };
+      })
+      .filter(Boolean);
+
+    trackOrderPlaced(invoiceOrderId, {
+      ...(contentIds.length > 0 ? { content_ids: contentIds, contents, content_type: 'product' } : {}),
+      value: Number(order.subTotal || order.totalAmount || 0),
+      currency: 'BDT',
+      order_id: invoiceOrderId,
+      num_items: orderItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0),
+    });
+  }, [isVerified, Boolean(order)]);
 
   // Manual ownership verification for external unauthenticated visitors
   const handleVerifyOwnership = (e: React.FormEvent) => {
