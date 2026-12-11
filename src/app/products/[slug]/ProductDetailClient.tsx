@@ -1685,7 +1685,7 @@ export default function ProductDetailClient({
               <span>
                 {!isInStock
                   ? (locale === 'bn' ? 'স্টক আউট' : 'Stock Out')
-                  : 'Buy Now'}
+                  : t('product.buyNow')}
               </span>
             </button>
           </div>
