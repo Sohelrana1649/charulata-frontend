@@ -471,7 +471,7 @@ export default function OrderSuccessPage() {
             </Link>
 
             <Link
-              href="/orders/track"
+              href={`/orders/track?orderId=${encodeURIComponent(orderId)}`}
               className="inline-flex items-center space-x-2 px-4 py-2.5 text-primary hover:bg-primary/5 rounded-xl text-xs sm:text-sm font-bold transition"
             >
               <Truck size={15} />
