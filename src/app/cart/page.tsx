@@ -183,8 +183,7 @@ export default function CartPage() {
   /**
    * Change size / colour / attributes of a cart line.
    * Guest: updated in localStorage.
-   * Logged in: uses atomic changeCartItemVariant mutation (updates optimistically in place,
-   * swaps on server without intermediate cache refetch so duplicate cards never appear).
+   * Logged in: the line is updated on the server and shown at once; its card keeps its place.
    */
   const handleVariantSelect = async (item: any, attrName: string, value: string) => {
     if (updatingVariantItemId) return;
@@ -210,7 +209,6 @@ export default function CartPage() {
       await changeCartItemVariant({
         oldItemId: oldId,
         product,
-        quantity: item.quantity || 1,
         ...payload,
         newSelection,
       }).unwrap();
@@ -381,9 +379,10 @@ export default function CartPage() {
     }
 
     try {
-      await Promise.all(
-        wishlistItems.map((wItem: any) => addToCartApi({ product: wItem._id || wItem.id, quantity: 1 }).unwrap())
-      );
+      // One after the other, so the cart keeps the wishlist's order
+      for (const wItem of wishlistItems) {
+        await addToCartApi({ product: wItem._id || wItem.id, quantity: 1 }).unwrap();
+      }
       toast.success(locale === 'bn' ? 'উইশলিস্টের পণ্য কার্টে যোগ করা হয়েছে!' : 'Wishlist items added to cart!');
 
       if (contentIds.length > 0) {

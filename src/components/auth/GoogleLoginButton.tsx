@@ -6,6 +6,7 @@ import { useGoogleLogin } from '@react-oauth/google';
 import { useGoogleLoginMutation } from '@/store/api/authApi';
 import { useAppDispatch } from '@/store/hooks';
 import { setCredentials } from '@/store/authSlice';
+import { moveGuestCartToAccount } from '@/utils/mergeGuestCart';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-toastify';
 import { Loader2 } from 'lucide-react';
@@ -40,6 +41,7 @@ export default function GoogleLoginButton({ redirectUrl = '/' }: GoogleLoginButt
       const token = res?.token || res?.data?.token;
 
       if (user && token) {
+        await moveGuestCartToAccount(token);
         dispatch(setCredentials({ user, token }));
         toast.success(`Welcome back, ${user.name || 'User'}! 🎉`);
 

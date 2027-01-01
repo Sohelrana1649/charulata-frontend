@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   useGetAdminOrdersQuery,
   useUpdateOrderStatusMutation,
@@ -51,6 +51,12 @@ export default function AdminOrdersPage() {
   const [activeTab, setActiveTab] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
+
+  // The new-order email and the leads page link to one order: /admin/orders?search=CL-...
+  useEffect(() => {
+    const linkedOrder = new URLSearchParams(window.location.search).get('search');
+    if (linkedOrder) setSearchQuery(linkedOrder);
+  }, []);
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
   
   const { data: ordersResponse, isLoading, refetch } = useGetAdminOrdersQuery({

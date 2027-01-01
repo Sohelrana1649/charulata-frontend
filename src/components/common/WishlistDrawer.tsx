@@ -215,9 +215,10 @@ export default function WishlistDrawer({ isOpen, onClose }: WishlistDrawerProps)
     }
 
     try {
-      await Promise.all(
-        items.map((item: any) => addToCart({ product: item._id, quantity: 1 }).unwrap())
-      );
+      // One after the other, so the cart keeps the wishlist's order
+      for (const item of items) {
+        await addToCart({ product: item._id, quantity: 1 }).unwrap();
+      }
       toast.success(locale === 'bn' ? 'সকল পছন্দের পণ্য কার্টে যোগ করা হয়েছে!' : 'Added all wishlist items to cart!');
 
       if (contentIds.length > 0) {

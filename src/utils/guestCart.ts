@@ -1,3 +1,5 @@
+import { isSameSelection } from './productVariants';
+
 export interface IGuestCartItem {
   _id: string;
   product: any;
@@ -55,6 +57,14 @@ export const saveGuestCart = (items: IGuestCartItem[]) => {
   }
 };
 
+const isSameVariant = (
+  a: { color?: string; size?: string; selectedAttributes?: Record<string, string> },
+  b: { color?: string; size?: string; selectedAttributes?: Record<string, string> }
+): boolean =>
+  (a.color || undefined) === (b.color || undefined) &&
+  (a.size || undefined) === (b.size || undefined) &&
+  isSameSelection(a.selectedAttributes || {}, b.selectedAttributes || {});
+
 export const addToGuestCart = (
   product: any, 
   quantity: number = 1, 
@@ -75,9 +85,7 @@ export const addToGuestCart = (
 
   const existingIndex = currentCart.findIndex(
     item => (item.product?._id === productId || item.product === productId) &&
-            item.color === color &&
-            item.size === size &&
-            JSON.stringify(item.selectedAttributes || {}) === JSON.stringify(selectedAttributes || {})
+            isSameVariant(item, { color, size, selectedAttributes })
   );
 
   if (existingIndex > -1) {
@@ -134,7 +142,8 @@ export const clearGuestCart = () => {
 
 /**
  * Changes the variant (size / colour / attributes) of a guest cart line.
- * If the same product + variant already exists in the cart, the two lines are merged.
+ * If the same product + variant already exists in the cart, that line is merged into this one,
+ * so the card the customer is editing keeps its place.
  */
 export const updateGuestCartItemVariant = (
   itemId: string,
@@ -147,24 +156,20 @@ export const updateGuestCartItemVariant = (
 
   const item = currentCart[index];
   const productId = item.product?._id || item.product?.id || item.product;
-  const attrsKey = JSON.stringify(variant.selectedAttributes || {});
 
   const duplicateIndex = currentCart.findIndex((other, idx) =>
     idx !== index &&
     String(other.product?._id || other.product?.id || other.product) === String(productId) &&
-    (other.color || undefined) === (variant.color || undefined) &&
-    (other.size || undefined) === (variant.size || undefined) &&
-    JSON.stringify(other.selectedAttributes || {}) === attrsKey
+    isSameVariant(other, variant)
   );
 
+  item.color = variant.color;
+  item.size = variant.size;
+  item.selectedAttributes = variant.selectedAttributes;
+  if (variant.price !== undefined && variant.price > 0) item.price = variant.price;
   if (duplicateIndex > -1) {
-    currentCart[duplicateIndex].quantity += item.quantity;
-    currentCart.splice(index, 1);
-  } else {
-    item.color = variant.color;
-    item.size = variant.size;
-    item.selectedAttributes = variant.selectedAttributes;
-    if (variant.price !== undefined && variant.price > 0) item.price = variant.price;
+    item.quantity += currentCart[duplicateIndex].quantity;
+    currentCart.splice(duplicateIndex, 1);
   }
 
   saveGuestCart(currentCart);

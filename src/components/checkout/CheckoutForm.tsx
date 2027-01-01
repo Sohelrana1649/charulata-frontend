@@ -20,7 +20,7 @@ import { useGetSettingsQuery } from '@/store/api/settingsApi';
 import { getGuestCart, removeFromGuestCart, clearGuestCart, updateGuestCartQuantity } from '@/utils/guestCart';
 import { getThanasForDistrict, IThana } from '@/data/bangladeshLocations';
 import { formatOrderDisplayAddress, parseAndFormatOrderAddress } from '@/utils/orderAddress';
-import { getOrderItemAttributes, toPlainAttrs } from '@/utils/productVariants';
+import { getItemSelection, getMissingAttributes, getOrderItemAttributes, toPlainAttrs } from '@/utils/productVariants';
 
 const BANGLA_DISTRICT_MAP: Record<string, string> = {
   'ঢাকা': 'Dhaka',
@@ -821,6 +821,21 @@ export default function CheckoutForm({ initialDistricts = [] }: CheckoutFormProp
         toast.error(locale === 'bn' ? 'অনুগ্রহ করে সঠিক আলফানিউমেরিক Transaction ID (TrxID) প্রদান করুন (যেমন: 9K20PLM910)' : 'Please enter a valid alphanumeric Transaction ID (e.g. 9K20PLM910).');
         return;
       }
+    }
+
+    // A product added without opening its page (e.g. from the wishlist) may still have no size or colour
+    const incompleteItem = items.find(
+      (item: any) => getMissingAttributes(item.product, getItemSelection(item.product, item)).length > 0
+    );
+    if (incompleteItem) {
+      const missing = getMissingAttributes(incompleteItem.product, getItemSelection(incompleteItem.product, incompleteItem));
+      toast.error(
+        locale === 'bn'
+          ? `অনুগ্রহ করে "${incompleteItem.product.title}" এর ${missing.join(', ')} নির্বাচন করুন।`
+          : `Please select ${missing.join(', ')} for "${incompleteItem.product.title}".`
+      );
+      router.push('/cart');
+      return;
     }
 
     // Meta AddPaymentInfo: customer filled all required info + payment method (fires once per checkout)

@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useLoginMutation } from '@/store/api/authApi';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setCredentials } from '@/store/authSlice';
+import { moveGuestCartToAccount } from '@/utils/mergeGuestCart';
 import { User, Mail, Phone, Lock, Loader2, ArrowRight, Eye, EyeOff, Smartphone, ShieldCheck, Sparkles } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from '@/i18n/LanguageContext';
@@ -118,6 +119,7 @@ function LoginFormContent() {
       const user = result.user || result.data?.user;
 
       if (token && user) {
+        await moveGuestCartToAccount(token);
         dispatch(
           setCredentials({
             token,
