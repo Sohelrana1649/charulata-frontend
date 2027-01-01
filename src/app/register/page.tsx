@@ -26,6 +26,7 @@ import { useTranslation } from '@/i18n/LanguageContext';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { useRegisterMutation } from '@/store/api/authApi';
 import GoogleLoginButton from '@/components/auth/GoogleLoginButton';
+import { listOrderClaimTokens } from '@/utils/orderClaims';
 
 // Regex pattern definitions
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -170,6 +171,7 @@ export default function RegisterPage() {
         name: data.name.trim(),
         identifier: finalIdentifier,
         password: data.password,
+        claimTokens: listOrderClaimTokens(),
       };
 
       // Register in Express MongoDB backend

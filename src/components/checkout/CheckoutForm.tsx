@@ -973,6 +973,7 @@ export default function CheckoutForm({ initialDistricts = [] }: CheckoutFormProp
             _id: orderObj._id,
             order: orderObj,
             phone: recipientPhone,
+            claimToken: res.data?.claimToken,
             createdAt: orderObj.createdAt || new Date().toISOString(),
             purchasedContentIds: purchasedContentIds,
             totalAmount: orderObj.totalAmount || totalAmount

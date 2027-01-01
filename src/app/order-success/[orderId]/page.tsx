@@ -36,6 +36,7 @@ import { useAppSelector, useAppDispatch } from '@/store/hooks';
 import { setCredentials } from '@/store/authSlice';
 import { useGetOrderDetailsQuery } from '@/store/api/orderApi';
 import { useCompleteProfileMutation } from '@/store/api/userApi';
+import { getOrderClaimTokens, listOrderClaimTokens } from '@/utils/orderClaims';
 import { downloadInvoicePdf } from '@/utils/invoicePdf';
 import { parseAndFormatOrderAddress } from '@/utils/orderAddress';
 import { getOrderItemAttributes } from '@/utils/productVariants';
@@ -65,6 +66,8 @@ export default function OrderSuccessPage() {
   const [showUpgradePassword, setShowUpgradePassword] = useState(false);
   const [showUpgradeConfirmPassword, setShowUpgradeConfirmPassword] = useState(false);
   const [isUpgraded, setIsUpgraded] = useState(false);
+  // Only the browser that placed this guest order can set a password for it
+  const [canSetPassword, setCanSetPassword] = useState(false);
   const [completeProfile, { isLoading: isCompletingProfile }] = useCompleteProfileMutation();
 
   // If user is authenticated, query the server directly for this order
@@ -79,6 +82,8 @@ export default function OrderSuccessPage() {
       setIsCheckingSession(false);
       return;
     }
+
+    setCanSetPassword(Boolean(getOrderClaimTokens()[orderId]));
 
     try {
       // 1. Check current session storage
@@ -258,14 +263,13 @@ export default function OrderSuccessPage() {
     }
 
     try {
-      const phoneToUse = (order?.shippingAddress?.recipientPhone || order?.customer?.phone || phoneInput || '').trim();
       const nameToUse = (order?.shippingAddress?.recipientName || order?.customer?.name || '').trim();
 
       const res = await completeProfile({
-        phone: phoneToUse,
         password: upgradePassword,
-        name: nameToUse,
-        email: upgradeEmail.trim() || undefined
+        name: nameToUse || undefined,
+        email: upgradeEmail.trim() || undefined,
+        claimTokens: listOrderClaimTokens(orderId)
       }).unwrap();
 
       const token = res?.token || res?.data?.token || res?.accessToken;
@@ -649,7 +653,7 @@ export default function OrderSuccessPage() {
         {/* RIGHT COLUMN: Price Calculation & Summary Card (4 cols) */}
         <div className="lg:col-span-4 space-y-4">
           {/* Post-Checkout Account Upgrade & Password Setup Card (Only for Guests / Unauthenticated Users) */}
-          {(!isAuthenticated || isUpgraded) && (
+          {((!isAuthenticated && canSetPassword) || isUpgraded) && (
             <div className="p-4 sm:p-5 bg-primary/5 border border-primary/25 rounded-2xl text-left space-y-3.5 shadow-2xs relative overflow-hidden bg-gradient-to-b from-primary/10 via-primary/5 to-card">
               <div className="flex items-center space-x-2 text-primary font-bold text-xs sm:text-sm">
                 <Sparkles size={16} className="text-primary animate-pulse" />
