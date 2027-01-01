@@ -538,6 +538,11 @@ export default function ProductDetailClient({
     const finalUnitPrice = matchedVariant?.price !== undefined && matchedVariant.price > 0 ? matchedVariant.price : basePrice;
     const catalogId = getCatalogProductId(product);
 
+    // Meta must get the price the customer pays (sale price), same as ViewContent and InitiateCheckout
+    const activeSalePrice = Number(matchedVariant?.salePrice) > 0 ? Number(matchedVariant.salePrice) : Number(product?.salePrice) || 0;
+    const discountExpired = product?.discountEndDate && new Date() > new Date(product.discountEndDate);
+    const trackedUnitPrice = !discountExpired && activeSalePrice > 0 && activeSalePrice < finalUnitPrice ? activeSalePrice : finalUnitPrice;
+
     if (!isAuthenticated) {
       addToGuestCart(product, quantity, chosenColor, chosenSize, chosenAttrs, finalUnitPrice);
       toast.success(locale === 'bn' ? 'কার্টে যোগ করা হয়েছে!' : 'Successfully added to your cart!');
@@ -547,7 +552,7 @@ export default function ProductDetailClient({
           content_ids: [catalogId],
           content_type: 'product',
           content_name: product.title,
-          value: finalUnitPrice * quantity,
+          value: trackedUnitPrice * quantity,
           currency: 'BDT',
           quantity: quantity
         });
@@ -572,7 +577,7 @@ export default function ProductDetailClient({
           content_ids: [catalogId],
           content_type: 'product',
           content_name: product.title,
-          value: finalUnitPrice * quantity,
+          value: trackedUnitPrice * quantity,
           currency: 'BDT',
           quantity: quantity
         });

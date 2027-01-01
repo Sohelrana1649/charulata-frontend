@@ -1,12 +1,35 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
-const DEFAULT_SECRET = '9f09eb35ed02a96631acca50b4c3282ab25658ddcba080c1bbef9411fc7d81ee';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://api.charulatalifestyle.com/api/v1';
+const STAFF_ROLES = ['staff', 'admin', 'super_admin'];
+
+/** The backend proves itself with REVALIDATION_SECRET (server-only env, never sent to the browser). */
+const hasValidSecret = (secret: unknown): boolean => {
+  const expected = process.env.REVALIDATION_SECRET;
+  return Boolean(expected) && secret === expected;
+};
+
+/** The admin panel proves itself with the logged-in user's token, checked by the backend. */
+const isStaffRequest = async (request: NextRequest): Promise<boolean> => {
+  const authorization = request.headers.get('authorization');
+  if (!authorization?.startsWith('Bearer ')) return false;
+  try {
+    const res = await fetch(`${API_URL}/auth/profile`, {
+      headers: { authorization },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return false;
+    const json = await res.json();
+    return STAFF_ROLES.includes(json?.data?.user?.role);
+  } catch {
+    return false;
+  }
+};
 
 export async function POST(request: NextRequest) {
   try {
-    const secretEnv = process.env.REVALIDATION_SECRET || DEFAULT_SECRET;
-
     const { searchParams } = new URL(request.url);
     let body: any = {};
     try {
@@ -20,7 +43,7 @@ export async function POST(request: NextRequest) {
       request.headers.get('x-revalidate-secret') ||
       body.secret;
 
-    if (!secret || (secret !== secretEnv && secret !== DEFAULT_SECRET)) {
+    if (!hasValidSecret(secret) && !(await isStaffRequest(request))) {
       return NextResponse.json(
         { error: 'Invalid revalidation secret token' },
         { status: 401 }
@@ -103,13 +126,11 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
-    const secretEnv = process.env.REVALIDATION_SECRET || DEFAULT_SECRET;
-
     const { searchParams } = new URL(request.url);
     const secret =
       searchParams.get('secret') || request.headers.get('x-revalidate-secret');
 
-    if (!secret || (secret !== secretEnv && secret !== DEFAULT_SECRET)) {
+    if (!hasValidSecret(secret) && !(await isStaffRequest(request))) {
       return NextResponse.json(
         { error: 'Invalid revalidation secret token' },
         { status: 401 }

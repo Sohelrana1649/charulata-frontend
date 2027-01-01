@@ -42,6 +42,7 @@ import { toast } from 'react-toastify';
 import Image from '@/components/SafeImage';
 import { parseAndFormatOrderAddress, formatOrderDisplayAddress } from '@/utils/orderAddress';
 import { getOrderItemAttributes } from '@/utils/productVariants';
+import MetaPurchaseStatus from '@/components/admin/MetaPurchaseStatus';
 import { ORDER_STATUSES, ORDER_STEPS, STATUS_BADGE_COLORS } from '@/constants/orderStatus';
 
 const STATUS_TABS = ['All', ...ORDER_STATUSES];
@@ -1272,6 +1273,10 @@ export default function AdminOrdersPage() {
                     <span className="text-muted-foreground text-[10px] block">Payment Status:</span>
                     <span className="font-bold text-foreground text-xs">{selectedOrder.paymentStatus || 'Pending'}</span>
                   </div>
+
+                  <MetaPurchaseStatus
+                    order={orders.find((o: any) => o._id === selectedOrder._id) || selectedOrder}
+                  />
 
                   {Number(selectedOrder.advanceAmount || selectedOrder.advancePayment || 0) > 0 && (
                     <div className="bg-emerald-500/10 border border-emerald-500/20 p-2 rounded-lg space-y-1">

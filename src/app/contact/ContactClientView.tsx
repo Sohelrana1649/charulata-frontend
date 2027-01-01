@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { fbEvent } from '@/components/analytics/FacebookPixel';
+import { trackMetaEvent } from '@/utils/metaTracking';
 import { 
   MapPin, 
   Phone, 
@@ -27,8 +27,14 @@ export default function ContactClientView() {
     e.preventDefault();
     if (noteForm.name && noteForm.email && noteForm.message) {
       try {
-        await submitContactForm(noteForm).unwrap();
-        fbEvent('track', 'Contact', { contact_method: 'contact_form' });
+        // _skipCapi: the event below already reaches the server with a shared event ID.
+        // Without it the backend sends a second Contact with another ID and Meta counts two.
+        await submitContactForm({ ...noteForm, _skipCapi: true }).unwrap();
+        trackMetaEvent(
+          'Contact',
+          { contact_method: 'contact_form' },
+          { email: noteForm.email.trim(), firstName: noteForm.name.trim().split(/\s+/)[0] }
+        );
         setNoteSubmitted(true);
         setErrorMessage('');
         setNoteForm({ name: '', email: '', message: '' });

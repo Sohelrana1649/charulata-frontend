@@ -44,6 +44,13 @@ export const adminApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Order', 'Analytics'],
     }),
+    retryOrderPurchase: builder.mutation({
+      query: (id: string) => ({
+        url: `/orders/${id}/retry-purchase`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Order'],
+    }),
     bulkUpdateOrderStatus: builder.mutation({
       query: ({ orderIds, status, deliveryNotes }: { orderIds: string[]; status: string; deliveryNotes?: string }) => ({
         url: '/orders/bulk-status',
@@ -340,5 +347,6 @@ export const {
   useGetUsersQuery,
   useUpdateUserRoleMutation,
   useCreateAdminUserMutation,
+  useRetryOrderPurchaseMutation,
   useBulkUpdateOrderStatusMutation,
 } = adminApi;

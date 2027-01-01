@@ -10,8 +10,6 @@
  * the pages on-demand so changes appear instantly on live site.
  */
 
-const DEFAULT_SECRET = '9f09eb35ed02a96631acca50b4c3282ab25658ddcba080c1bbef9411fc7d81ee';
-
 export interface RevalidateOptions {
   paths?: string[];
   tags?: string[];
@@ -28,19 +26,20 @@ export async function triggerOnDemandRevalidation(options: RevalidateOptions): P
     return;
   }
 
-  const secret = process.env.NEXT_PUBLIC_REVALIDATION_SECRET || DEFAULT_SECRET;
-
   try {
     // Non-blocking asynchronous fetch to our internal Next.js API revalidation route
     if (typeof window !== 'undefined') {
+      // Authorized by the admin's own login token; a secret here would be public in the JS bundle
+      const token = localStorage.getItem('charulata_token');
+      if (!token) return;
+
       fetch('/api/revalidate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-revalidate-secret': secret,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          secret,
           paths: cleanedPaths,
           tags: cleanedTags,
         }),

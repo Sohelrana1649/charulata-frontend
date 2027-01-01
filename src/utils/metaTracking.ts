@@ -5,7 +5,7 @@
  * MUST use the same eventId so Meta can deduplicate them.
  *
  * NOTE: Purchase is NEVER fired from the frontend. The backend fires the
- * CAPI Purchase event only when Admin confirms the order (Pending → Confirmed).
+ * CAPI Purchase event once, when Admin accepts the order (Pending → Confirmed or any later status).
  */
 
 type MetaUserData = Record<string, any>;
@@ -142,22 +142,41 @@ export const getCookie = (name: string): string | undefined => {
   return match ? decodeURIComponent(match[1]) : undefined;
 };
 
-export const getFbp = (): string | undefined => getCookie('_fbp');
+const META_COOKIE_MAX_AGE_SECONDS = 90 * 24 * 60 * 60; // 90 days
+
+/** Writes a first-party Meta cookie (_fbp / _fbc) for 90 days, shared across www / apex. */
+const writeMetaCookie = (name: '_fbp' | '_fbc', value: string): void => {
+  const root = window.location.hostname.endsWith('charulatalifestyle.com') ? '; domain=.charulatalifestyle.com' : '';
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${name}=${value}; max-age=${META_COOKIE_MAX_AGE_SECONDS}; path=/${root}; SameSite=Lax${secure}`;
+  if (!getCookie(name) && root) {
+    document.cookie = `${name}=${value}; max-age=${META_COOKIE_MAX_AGE_SECONDS}; path=/; SameSite=Lax${secure}`;
+  }
+};
+
+/**
+ * Returns the _fbp browser ID. On slow connections the first ViewContent is relayed to the server
+ * before fbevents.js has loaded and set _fbp, so the cookie is created here in Meta's own format
+ * (fb.1.<timestampMs>.<random>). fbevents.js reuses an existing _fbp, so browser and server match.
+ */
+export const getFbp = (): string | undefined => {
+  const existing = getCookie('_fbp');
+  if (existing || typeof document === 'undefined') return existing;
+  try {
+    writeMetaCookie('_fbp', `fb.1.${Date.now()}.${Math.floor(Math.random() * 1e17)}`);
+  } catch {
+    // ignore
+  }
+  return getCookie('_fbp'); // undefined when cookies are blocked
+};
 
 const FBC_STORAGE_KEY = 'meta_fbc';
-const FBC_MAX_AGE_SECONDS = 90 * 24 * 60 * 60; // 90 days
 
 /** Writes the _fbc cookie (90 days, shared across www / apex) + localStorage backup. */
 const persistFbc = (fbc: string): void => {
   if (typeof document === 'undefined' || !fbc) return;
   try {
-    const host = window.location.hostname;
-    const root = host.endsWith('charulatalifestyle.com') ? '; domain=.charulatalifestyle.com' : '';
-    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-    document.cookie = `_fbc=${fbc}; max-age=${FBC_MAX_AGE_SECONDS}; path=/${root}; SameSite=Lax${secure}`;
-    if (!getCookie('_fbc') && root) {
-      document.cookie = `_fbc=${fbc}; max-age=${FBC_MAX_AGE_SECONDS}; path=/; SameSite=Lax${secure}`;
-    }
+    writeMetaCookie('_fbc', fbc);
   } catch {
     // ignore
   }
@@ -377,7 +396,7 @@ export const trackOrderPlaced = (
 /**
  * DISABLED (Backend-only Meta CAPI Purchase Architecture).
  * Purchase is sent ONLY by the backend CAPI, atomically once, when Admin changes the
- * order status Pending → Confirmed (eventID `pur_<orderId>`). This stub is kept only so
+ * order status from Pending to an accepted status (eventID `pur_<orderId>`). This stub is kept only so
  * any stray import compiles; it never calls fbq and never authorizes the Purchase Shield.
  */
 export const trackMetaPurchase = (_orderKey?: string, _customData?: any): boolean => {
